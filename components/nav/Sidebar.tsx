@@ -13,14 +13,18 @@ import {
   History,
   Activity,
   TrendingUp,
+  Wand2,
+  Bot,
 } from 'lucide-react';
 
 const ITEMS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/strategies', label: 'Strategies', icon: Wand2 },
   { href: '/screener', label: 'Screener', icon: Search },
   { href: '/discovery', label: 'AI Discovery', icon: Sparkles },
+  { href: '/ai-portfolio', label: 'AI Portfolio', icon: Bot },
   { href: '/watchlist', label: 'Watchlist', icon: ListChecks },
-  { href: '/portfolio', label: 'Portfolio', icon: Briefcase },
+  { href: '/portfolio', label: 'My Portfolio', icon: Briefcase },
   { href: '/heatmap', label: 'Heatmap', icon: Activity },
   { href: '/backtest', label: 'Backtest', icon: History },
   { href: '/alerts', label: 'Alerts', icon: Bell },

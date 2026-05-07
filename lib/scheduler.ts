@@ -1,31 +1,39 @@
 import 'server-only';
 import { runDiscovery } from './discovery';
+import { runManager } from './ai-portfolio';
 
 let _started = false;
-let _interval: NodeJS.Timeout | null = null;
+const _intervals: NodeJS.Timeout[] = [];
 
 /**
- * Background discovery loop. Started lazily on first hit to /api/* in the
- * server runtime. Runs every DISCOVERY_INTERVAL_MIN minutes (default 15).
- * Skips if no API key is configured (heuristic mode would still produce
- * results, but unsolicited background work is undesirable then).
+ * Background loops. Started lazily on first hit to /api/* in the server runtime.
+ *   - Discovery scan (writes AI signals): every DISCOVERY_INTERVAL_MIN (default 15).
+ *   - AI portfolio rebalance: every AI_PORTFOLIO_INTERVAL_MIN (default 60).
  */
 export function ensureScheduler() {
   if (_started) return;
   _started = true;
 
-  const minutes = Number(process.env.DISCOVERY_INTERVAL_MIN || '15');
-  const ms = Math.max(2, minutes) * 60_000;
+  const discoveryMin = Number(process.env.DISCOVERY_INTERVAL_MIN || '15');
+  const portfolioMin = Number(process.env.AI_PORTFOLIO_INTERVAL_MIN || '60');
+  const dms = Math.max(2, discoveryMin) * 60_000;
+  const pms = Math.max(5, portfolioMin) * 60_000;
 
-  // Kick once shortly after startup so the dashboard has fresh signals.
+  // Initial kicks, staggered.
   setTimeout(() => {
-    runDiscovery({ topN: 5 }).catch((err) => console.error('[scheduler] initial run failed', err));
+    runDiscovery({ topN: 5 }).catch((err) => console.error('[scheduler] initial discovery failed', err));
   }, 30_000);
+  setTimeout(() => {
+    runManager().catch((err) => console.error('[scheduler] initial portfolio rebalance failed', err));
+  }, 90_000);
 
-  _interval = setInterval(() => {
-    runDiscovery({ topN: 5 }).catch((err) => console.error('[scheduler] periodic run failed', err));
-  }, ms);
+  const di = setInterval(() => {
+    runDiscovery({ topN: 5 }).catch((err) => console.error('[scheduler] periodic discovery failed', err));
+  }, dms);
+  const pi = setInterval(() => {
+    runManager().catch((err) => console.error('[scheduler] periodic portfolio rebalance failed', err));
+  }, pms);
+  _intervals.push(di, pi);
 
-  // Don't keep the Node process alive solely for this timer.
-  if (typeof _interval.unref === 'function') _interval.unref();
+  for (const t of _intervals) if (typeof t.unref === 'function') t.unref();
 }

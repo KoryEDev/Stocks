@@ -92,5 +92,55 @@ function migrate(db: Database.Database) {
       PRIMARY KEY (symbol, ts)
     );
     CREATE INDEX IF NOT EXISTS idx_tracked_symbol ON tracked_metrics(symbol, ts DESC);
+
+    -- AI autonomous paper-trading account: a single row keeps cash + base capital.
+    CREATE TABLE IF NOT EXISTS ai_account (
+      id            INTEGER PRIMARY KEY CHECK (id = 1),
+      cash          REAL NOT NULL,
+      base_capital  REAL NOT NULL,
+      max_positions INTEGER NOT NULL DEFAULT 12,
+      created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+      last_run_at   TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_positions (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      symbol        TEXT NOT NULL,
+      quantity      REAL NOT NULL,
+      avg_cost      REAL NOT NULL,
+      opened_at     TEXT NOT NULL DEFAULT (datetime('now')),
+      closed_at     TEXT,
+      close_price   REAL,
+      close_reason  TEXT,
+      strategy_id   TEXT,
+      thesis        TEXT,
+      price_target  REAL,
+      stop_loss     REAL,
+      peak_price    REAL,
+      signal_id     TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_pos_open ON ai_positions(closed_at);
+    CREATE INDEX IF NOT EXISTS idx_ai_pos_symbol ON ai_positions(symbol);
+
+    CREATE TABLE IF NOT EXISTS ai_actions (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts            TEXT NOT NULL DEFAULT (datetime('now')),
+      kind          TEXT NOT NULL,        -- BUY | SELL | SKIP | ERROR | RUN_START | RUN_END
+      symbol        TEXT,
+      quantity      REAL,
+      price         REAL,
+      reason        TEXT,
+      strategy_id   TEXT,
+      pl            REAL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_actions_ts ON ai_actions(ts DESC);
   `);
+
+  // Seed account row with default $100k paper capital.
+  const exists = db.prepare('SELECT id FROM ai_account WHERE id = 1').get();
+  if (!exists) {
+    db.prepare(
+      'INSERT INTO ai_account (id, cash, base_capital, max_positions) VALUES (1, 100000, 100000, 12)',
+    ).run();
+  }
 }
